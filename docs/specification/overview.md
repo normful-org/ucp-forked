@@ -109,9 +109,6 @@ Services include operations, events, and transport bindings defined via
 standard formats:
 
 - **REST**: OpenAPI 3.x (JSON format)
-- **MCP**: OpenRPC (JSON format)
-- **A2A**: Agent Card Specification
-- **EP(embedded)**: OpenRPC (JSON format)
 
 #### Service Definition
 
@@ -122,13 +119,6 @@ standard formats:
 | `rest`            | object | No       | REST transport binding              |
 | `rest.schema`     | string | Yes      | URL to OpenAPI spec (JSON)          |
 | `rest.endpoint`   | string | Yes      | Business's REST endpoint            |
-| `mcp`             | object | No       | MCP transport binding               |
-| `mcp.schema`      | string | Yes      | URL to OpenRPC spec (JSON)          |
-| `mcp.endpoint`    | string | Yes      | Business's MCP endpoint             |
-| `a2a`             | object | No       | A2A transport binding               |
-| `a2a.endpoint`    | string | Yes      | Business's A2A Agent Card URL       |
-| `embedded`        | string | No       | Embedded transport binding          |
-| `embedded.schema` | string | Yes      | URL to OpenRPC spec (JSON)          |
 
 Transport definitions **MUST** be thin: they declare method names and reference
 base schemas only. See [Requirements](#requirements) for details.
@@ -196,11 +186,11 @@ Extensions **MAY** extend multiple parent capabilities by using an array:
 
 ```json
 {
-  "dev.ucp.shopping.discount": [
+  "dev.ucp.shopping.fulfillment": [
     {
       "version": "{{ ucp_version }}",
-      "spec": "https://ucp.dev/{{ ucp_version }}/specification/discount",
-      "schema": "https://ucp.dev/{{ ucp_version }}/schemas/shopping/discount.json",
+      "spec": "https://ucp.dev/{{ ucp_version }}/specification/fulfillment",
+      "schema": "https://ucp.dev/{{ ucp_version }}/schemas/shopping/fulfillment.json",
       "extends": ["dev.ucp.shopping.checkout", "dev.ucp.shopping.cart"]
     }
   ]
@@ -210,18 +200,17 @@ Extensions **MAY** extend multiple parent capabilities by using an array:
 When an extension declares multiple parents:
 
 - The extension **MAY** define different fields for each capability it extends
-    (e.g., `loyalty_earned` for checkout, `loyalty_preview` for cart)
 - See [Intersection Algorithm](#intersection-algorithm) for negotiation rules
 
 Extensions can be:
 
 - **Official**: `dev.ucp.shopping.fulfillment` extends `dev.ucp.shopping.checkout`
-- **Vendor**: `com.example.installments` extends `dev.ucp.shopping.checkout`
+- **Vendor**: `com.example.custom_capability` extends `dev.ucp.shopping.checkout`
 
 ### Schema Composition
 
-Extensions can add new fields and modify shared structures (e.g., discounts
-modify `totals`, fulfillment adds fulfillment to `totals.type`).
+Extensions can add new fields and modify shared structures (e.g., fulfillment
+adds fulfillment to `totals.type`).
 
 #### Requirements
 
@@ -242,16 +231,16 @@ deterministic schema resolution:
 ```json
 {
   "$defs": {
-    "discounts_object": { ... },
+    "fulfillment_object": { ... },
     "dev.ucp.shopping.checkout": {
-      "title": "Checkout with Discount",
+      "title": "Checkout with Fulfillment",
       "allOf": [
         {"$ref": "checkout.json"},
         {
           "type": "object",
           "properties": {
-            "discounts": {
-              "$ref": "#/$defs/discounts_object"
+            "fulfillment": {
+              "$ref": "#/$defs/fulfillment_object"
             }
           }
         }
@@ -409,63 +398,13 @@ Businesses publish their profile at `/.well-known/ucp`. An example:
           "schema": "https://ucp.dev/{{ ucp_version }}/schemas/shopping/fulfillment.json",
           "extends": "dev.ucp.shopping.checkout"
         }
-      ],
-      "dev.ucp.shopping.discount": [
-        {
-          "version": "{{ ucp_version }}",
-          "spec": "https://ucp.dev/{{ ucp_version }}/specification/discount",
-          "schema": "https://ucp.dev/{{ ucp_version }}/schemas/shopping/discount.json",
-          "extends": "dev.ucp.shopping.checkout"
-        }
-      ]
-    },
-    "payment_handlers": {
-      "com.example.processor_tokenizer": [
-        {
-          "id": "processor_tokenizer",
-          "version": "{{ ucp_version }}",
-          "spec": "https://example.com/specs/payments/processor_tokenizer",
-          "schema": "https://example.com/specs/payments/merchant_tokenizer.json",
-          "available_instruments": [
-            {
-              "type": "card",
-              "constraints": {
-                "brands": ["visa", "mastercard", "amex"]
-              }
-            }
-          ],
-          "config": {
-            "type": "CARD",
-            "tokenization_specification": {
-              "type": "PUSH",
-              "parameters": {
-                "token_retrieval_url": "https://api.psp.example.com/v1/tokens"
-              }
-            }
-          }
-        }
       ]
     }
-  },
-  "signing_keys": [
-    {
-      "kid": "business_2025",
-      "kty": "EC",
-      "crv": "P-256",
-      "x": "WbbXwVYGdJoP4Xm3qCkGvBRcRvKtEfXDbWvPzpPS8LA",
-      "y": "sP4jHHxYqC89HBo8TjrtVOAGHfJDflYxw7MFMxuFMPY",
-      "use": "sig",
-      "alg": "ES256"
-    }
-  ]
+  }
 }
 ```
 
-The `ucp` object contains protocol metadata: version, services, capabilities,
-and payment handlers. The `signing_keys` array contains public keys (JWK format)
-used to verify signatures on webhooks and other authenticated messages from the
-business. See [Key Discovery](#key-discovery) for key lookup and resolution,
-and [Message Signatures](signatures.md) for signing mechanics.
+The `ucp` object contains protocol metadata: version, services, and capabilities.
 
 Businesses that support older protocol versions **SHOULD** include a
 `supported_versions` object mapping each older version to a
@@ -519,51 +458,8 @@ example:
           }
         }
       ]
-    },
-    "payment_handlers": {
-      "com.google.pay": [
-        {
-          "id": "gpay_1234",
-          "version": "2024-12-03",
-          "spec": "https://developers.google.com/merchant/ucp/guides/gpay-payment-handler",
-          "schema": "https://pay.google.com/gp/p/ucp/2026-01-11/schemas/gpay_config.json"
-        }
-      ],
-      "dev.shopify.shop_pay": [
-        {
-          "id": "shop_pay_1234",
-          "version": "{{ ucp_version }}",
-          "spec": "https://shopify.dev/ucp/shop-pay-handler",
-          "schema": "https://shopify.dev/ucp/schemas/shop-pay-config.json",
-          "available_instruments": [
-            {"type": "shop_pay"}
-          ]
-        }
-      ],
-      "dev.ucp.processor_tokenizer": [
-        {
-          "id": "processor_tokenizer",
-          "version": "{{ ucp_version }}",
-          "spec": "https://example.com/specs/payments/processor_tokenizer-payment",
-          "schema": "https://example.com/schemas/payments/delegate-payment.json",
-          "available_instruments": [
-            {"type": "card", "constraints": {"brands": ["visa", "mastercard"]}}
-          ]
-        }
-      ]
     }
-  },
-  "signing_keys": [
-    {
-      "kid": "platform_2025",
-      "kty": "EC",
-      "crv": "P-256",
-      "x": "MKBCTNIcKUSDii11ySs3526iDZ8AiTo7Tu6KPAqv7D4",
-      "y": "4Etl6SRW2YiLUrN5vfvVHuhp7x8PxltmWWlbbM4IFyM",
-      "use": "sig",
-      "alg": "ES256"
-    }
-  ]
+  }
 }
 ```
 
@@ -582,30 +478,6 @@ UCP-Agent: profile="https://agent.example/profiles/shopping-agent.json"
 Content-Type: application/json
 
 {"line_items": [...]}
-```
-
-**MCP Transport:** Platforms **MUST** include a `meta` object containing request
-metadata:
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "tools/call",
-  "params": {
-    "name": "create_checkout",
-    "arguments": {
-      "meta": {
-        "ucp-agent": {
-          "profile": "https://agent.example/profiles/shopping-agent.json"
-        }
-      },
-      "checkout": {
-        "line_items": [...]
-      }
-    }
-  },
-  "id": 1
-}
 ```
 
 ### Negotiation Protocol
@@ -691,18 +563,6 @@ the result in the UCP response:
 | `profile_malformed`         | Fetched content is not valid JSON or violates schema | 422  | -32001 |
 | `version_unsupported`       | Platform's protocol version not supported            | 422  | -32001 |
 | `capabilities_incompatible` | No compatible capabilities in intersection           | 200  | result |
-
-**Signature Errors:**
-
-| Code                   | Description                                            | REST | MCP    |
-| ---------------------- | ------------------------------------------------------ | ---- | ------ |
-| `signature_missing`    | Required signature header/field not present            | 401  | -32000 |
-| `signature_invalid`    | Signature verification failed                          | 401  | -32000 |
-| `key_not_found`        | Key ID not found in signer's `signing_keys`            | 401  | -32000 |
-| `digest_mismatch`      | Body digest doesn't match `Content-Digest` header      | 400  | -32600 |
-| `algorithm_unsupported`| Signature algorithm not supported                      | 400  | -32600 |
-
-See [Message Signatures](signatures.md) for signature verification details.
 
 **Protocol Errors:**
 
@@ -803,107 +663,6 @@ task through the standard web interface.
     Protocol errors use standard HTTP status codes and headers. Response bodies
     are optional.
 
-=== "MCP"
-
-    **Discovery Failure (JSON-RPC error):**
-
-    ```json
-    {
-      "jsonrpc": "2.0",
-      "id": 1,
-      "error": {
-        "code": -32001,
-        "message": "UCP discovery failed",
-        "data": {
-          "code": "profile_unreachable",
-          "content": "Unable to fetch agent profile: connection timeout",
-          "continue_url": "https://merchant.com/cart"
-        }
-      }
-    }
-    ```
-
-    **Version Unsupported (JSON-RPC error):**
-
-    ```json
-    {
-      "jsonrpc": "2.0",
-      "id": 1,
-      "error": {
-        "code": -32001,
-        "message": "Protocol version not supported",
-        "data": {
-          "code": "version_unsupported",
-          "content": "Protocol version 2026-01-12 is not supported. This business supports versions 2026-01-11 and 2026-01-23.",
-          "continue_url": "https://merchant.com/cart"
-        }
-      }
-    }
-    ```
-
-    **Capabilities Incompatible (JSON-RPC result):**
-
-    ```json
-    {
-      "jsonrpc": "2.0",
-      "id": 1,
-      "result": {
-        "structuredContent": {
-          "ucp": {
-            "version": "{{ ucp_version }}",
-            "status": "error"
-          },
-          "messages": [
-            {
-              "type": "error",
-              "code": "version_unsupported",
-              "content": "UCP version 2024-01-01 is not supported",
-              "severity": "unrecoverable"
-            }
-          ],
-          "continue_url": "https://merchant.com"
-        },
-        "content": [
-          {"type": "text", "text": "{\"ucp\":{...},\"messages\":[...],\"continue_url\":\"...\"}"}
-        ]
-      }
-    }
-    ```
-
-    **Protocol Error — Rate Limit (JSON-RPC error):**
-
-    ```json
-    {
-      "jsonrpc": "2.0",
-      "id": 1,
-      "error": {
-        "code": -32000,
-        "message": "Rate limit exceeded",
-        "data": {
-          "retry_after": 60
-        }
-      }
-    }
-    ```
-
-    **Protocol Error — Unauthorized (JSON-RPC error):**
-
-    ```json
-    {
-      "jsonrpc": "2.0",
-      "id": 1,
-      "error": {
-        "code": -32000,
-        "message": "Unauthorized"
-      }
-    }
-    ```
-
-    When using Streamable HTTP transport, servers **MUST** return the
-    corresponding HTTP status code (e.g., `429` for rate limit) alongside
-    the JSON-RPC error. The HTTP status code is the primary signal for
-    error type.
-
 #### Capability Declaration in Responses
 
 The `capabilities` registry in responses indicates active capabilities:
@@ -918,11 +677,6 @@ The `capabilities` registry in responses indicates active capabilities:
       ],
       "dev.ucp.shopping.fulfillment": [
         {"version": "{{ ucp_version }}"}
-      ]
-    },
-    "payment_handlers": {
-      "com.example.processor_tokenizer": [
-        {"id": "processor_tokenizer", "version": "{{ ucp_version }}", "available_instruments": [{"type": "card"}]}
       ]
     }
   },
@@ -955,11 +709,11 @@ root capability.
 
 **Selection Examples:**
 
-| Response Type | Includes                        | Does NOT Include             |
-| ------------- | ------------------------------- | ---------------------------- |
-| Checkout      | checkout, discount, fulfillment | cart, order                  |
-| Cart          | cart, discount                  | checkout, fulfillment, order |
-| Order         | order                           | checkout, cart, discount     |
+| Response Type | Includes                | Does NOT Include       |
+| ------------- | ----------------------- | ---------------------- |
+| Checkout      | checkout, fulfillment   | cart, order            |
+| Cart          | cart                    | checkout, fulfillment, order |
+| Order         | order                   | checkout, cart         |
 
 ## Identity & Authentication
 
@@ -984,51 +738,19 @@ message integrity. UCP is compatible with multiple authentication mechanisms:
 - **API Keys** — Pre-shared secrets exchanged out-of-band
 - **OAuth 2.0** — Client credentials or other OAuth flows
 - **mTLS** — Mutual TLS with client certificates
-- **HTTP Message Signatures** — Cryptographic signatures per
-  [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421) (see
-  [Message Signatures](signatures.md) for full specification)
 
-HTTP Message Signatures enable permissionless onboarding — businesses can
-verify platforms by their advertised public keys without negotiating shared
-secrets. The other mechanisms require prior credential exchange and imply a
-pre-established relationship.
-
-Business-to-platform webhooks **MUST** be signed. See
-[Message Signatures — When Signatures Apply](signatures.md#when-signatures-apply).
+API keys and OAuth 2.0, and mTLS require prior credential exchange and imply a
+pre-established relationship between the parties.
 
 #### Identity Binding
 
 Regardless of authentication mechanism, verifiers **MUST** ensure the
 authenticated identity is consistent with the `UCP-Agent` header:
 
-- **HTTP Message Signatures** — The signer's profile (from `UCP-Agent`) is
-    verified by signature validation; no additional check needed.
 - **API keys / OAuth / mTLS** — Verifiers **MUST** confirm the authenticated
     principal is authorized to act on behalf of the profile identified in
     `UCP-Agent`. Reject requests where the authenticated identity and claimed
     profile conflict.
-
-### Key Discovery
-
-Both parties publish public keys in the `signing_keys` array of their
-UCP profile. Platforms fetch the business profile at `/.well-known/ucp`;
-businesses fetch the platform profile from the `UCP-Agent` header. The
-same profile that provides capabilities also provides verification
-keys — this is UCP's key resolution mechanism for
-[RFC 9421](https://www.rfc-editor.org/rfc/rfc9421) HTTP Message
-Signatures.
-
-**Key Lookup:**
-
-1. Obtain the signer's profile URL
-2. Fetch profile (or serve from cache)
-3. Extract `keyid` from `Signature-Input` and match to `kid` in
-   `signing_keys[]`
-4. Verify signature using the corresponding public key
-
-For key format (JWK), supported algorithms, key rotation procedures, and
-complete signing/verification mechanics, see
-[Message Signatures](signatures.md).
 
 ### Profile Requirements
 
@@ -1098,466 +820,6 @@ If a profile cannot be fetched (timeout, DNS failure, 5xx) or fails
 validation (invalid schema, signing keys, signature mismatch),
 businesses **MUST** reject the request with an appropriate error and
 status code (see [Error Handling](#error-handling)).
-
-## Payment Architecture
-
-UCP adopts a decoupled architecture for payments to solve the "N-to-N"
-complexity problem between **platforms**, **businesses**, and **payment
-credential providers**. This design separates **Payment
-Instruments** (what is accepted) from **Payment Handlers** (the specifications
-for how instruments are processed), ensuring security and scalability.
-
-### Security and Trust Model
-
-The payment architecture is built on a "Trust-by-Design" philosophy. It assumes
-that while the business and payment credential provider have a trusted legal
-relationship, the platform (Client) acts as an intermediary that **SHOULD NOT**
-touch raw financial credentials.
-
-#### The Trust Triangle
-
-1. **Business ↔ Payment Credential Provider:** A pre-existing legal and technical relationship. The business holds API keys and a contract with the payment credential provider.
-2. **Platform ↔ Payment Credential Provider:** The platform interacts with the payment credential provider's interface (e.g., an iframe or API) to tokenize data but is not the "owner" of the funds.
-3. **Platform ↔ Business:** The platform passes the result (a token or mandate) to the business to finalize the order.
-
-#### Enhanced Security for Autonomous Commerce
-
-For scenarios requiring cryptographic proof of user authorization (e.g.,
-autonomous AI agents), UCP supports the **AP2 Mandates Extension**
-(`dev.ucp.shopping.ap2_mandate`). This optional extension provides
-non-repudiable authorization through verifiable digital credentials.
-
-See [Transaction Integrity](#transaction-integrity-and-non-repudiation)
-and [AP2 Mandates Extension](ap2-mandates.md) for details on when and how to
-use this extension.
-
-#### Credential Flow & PCI Scope
-
-To minimize compliance overhead (PCI-DSS):
-
-1. **Unidirectional Flow:** Credentials flow **Platform → Business** only. Businesses **MUST NOT** echo credentials back in responses.
-2. **Opaque Credentials:** Platforms handle tokens (such as network tokens), encrypted payloads, or mandates, not raw PANs.
-3. **Handler ID Routing:** The `handler_id` in the payload ensures the business knows exactly which payment credential provider key to use for decryption/charging, preventing key confusion attacks.
-
-### Roles & Responsibilities: Who Implements What?
-
-A common source of confusion is the division of labor. The UCP payment model
-splits responsibilities as follows:
-
-| Role                            | Responsibility             | Action                                                                                                                                                                                                                                                              |
-| :------------------------------ | :------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Payment Credential Provider** | **Defines the Spec**       | Creates the **Handler Definition**. They publish the "Blueprint" (JSON Schemas) that dictates how to tokenize a card and what config inputs are needed.<br>*Example: "Here is the schema for the 'com.psp-x.tokenization' handler."*                                |
-| **Business**                    | **Configures the Handler** | Selects the Handler they want to use and provides their specific **Configuration** (Public Keys, Merchant IDs) in the UCP Checkout Response. *Example: "I accept Visa using 'com.psp-x.tokenization' with this Publishable Key."*                                   |
-| **Platform**                    | **Executes the Protocol**  | Reads the business's config and executes the logic defined by the payment credential provider's Spec to acquire a token. *Example: "I see the Business uses a payment credential provider. I will call the provider's SDK with the Business's Key to get a token."* |
-
-### Payment in the Checkout Lifecycle
-
-When payment is required, the payment process follows a standard 3-step lifecycle
-within UCP: **Negotiation**, **Acquisition**, and **Completion**.
-
-![High-level payment flow sequence diagram](site:specification/images/ucp-payment-flow.png)
-
-1. **Negotiation (Business → Platform):** The business advertises available payment handlers in their UCP profile. This tells the platform *how* to pay (e.g., "Use this specific payment credential provider endpoint with this public key").
-2. **Acquisition (Platform ↔ Payment Credential Provider):** The platform executes the handler's logic. This happens client-side or agent-side, directly with the payment credential provider (e.g., exchanging credentials for a network token). The business is not involved, ensuring raw data never touches the business's frontend API.
-3. **Completion (Platform → Business):** The platform submits the opaque credential (token) to the business. The business uses it to capture funds via their backend integration with the payment credential provider.
-
-### Payment Handlers
-
-Payment Handlers are **specifications** (not entities) that define how payment
-instruments are processed. They are the contract that binds the three
-participants together.
-
-**Important distinction:**
-
-- **Payment Credential Provider** = The participant (entity like Google Pay, Shop Pay)
-- **Payment Handler** = The specification the provider authors (e.g., `com.google.pay`, `dev.shopify.shop_pay`)
-
-Payment handlers allow for a variety of different payment instruments and
-token-types to be supported, including network tokens. They are standardized
-definitions typically authored by payment credential providers or the UCP
-governing body.
-
-**Dynamic Filtering:** Businesses **MUST** filter the `handlers` list based on
-the context of the cart (e.g., removing "Buy Now Pay Later" for subscription
-items, or filtering regional methods based on shipping address).
-
-**Available Instrument Resolution:** Within each active handler, both the
-platform and the business independently advertise `available_instruments` — the
-set of instrument types and constraints each party supports. The business is
-responsible for resolving these into an authoritative value in the checkout
-response. The platform's declaration (from its profile) signals what it can
-handle; the business intersects that with its own `business_schema` declaration
-and cart context, then returns the resolved result. Platforms **MUST** treat the
-`available_instruments` in the response as authoritative for that checkout. See
-the [Payment Handler Guide](payment-handler-guide.md#resolving-available_instruments)
-for the full resolution semantics.
-
-### Implementation Scenarios
-
-The following scenarios illustrate how different payment handlers and
-instruments are negotiated and executed using concrete data examples.
-
-#### Scenario A: Digital Wallet
-
-In this scenario, the platform identifies a payment credential provider (e.g.,
-`com.google.pay`, `dev.shopify.shop_pay`) and uses their API to acquire
-an encrypted payment token.
-
-##### 1. Business Advertisement (Response from Create Checkout)
-
-```json
-{
-  "ucp": {
-    "version": "{{ ucp_version }}",
-    "payment_handlers": {
-      "com.google.pay": [
-        {
-          "id": "8c9202bd-63cc-4241-8d24-d57ce69ea31c",
-          "version": "{{ ucp_version }}",
-          "config": {
-            "api_version": 2,
-            "api_version_minor": 0,
-            "environment": "TEST",
-            "merchant_info": {
-              "merchant_name": "Example Merchant",
-              "merchant_id": "01234567890123456789",
-              "merchant_origin": "checkout.merchant.com"
-            },
-            "allowed_payment_methods": [
-              {
-                "type": "CARD",
-                "parameters": {
-                  "allowed_auth_methods": ["PAN_ONLY"],
-                  "allowed_card_networks": ["VISA", "MASTERCARD"]
-                },
-                "tokenization_specification": {
-                  "type": "PAYMENT_GATEWAY",
-                  "parameters": {
-                    "gateway": "example",
-                    "gatewayMerchantId": "exampleGatewayMerchantId"
-                  }
-                }
-              }
-            ]
-          }
-        }
-      ],
-      "dev.shopify.shop_pay": [
-        {
-          "id": "shop_pay_1234",
-          "version": "{{ ucp_version }}",
-          "available_instruments": [
-            {"type": "shop_pay"}
-          ],
-          "config": {
-            "shop_id": "shopify-559128571",
-            "environment": "production"
-          }
-        }
-      ]
-    }
-  }
-}
-```
-
-##### 2. Token Execution (Platform Side)
-
-The platform recognizes `com.google.pay` or `dev.shopify.shop_pay`. It passes the `config` into the
-respective handler API. The handler returns the encrypted token data.
-
-##### 3. Complete Checkout (Request to Business)
-
-The Platform wraps the payment handler response into a payment instrument.
-
-```json
-POST /checkout-sessions/{id}/complete
-
-{
-  "payment": {
-    "instruments": [
-      {
-        "id": "pm_1234567890abc",
-        "handler_id": "8c9202bd-63cc-4241-8d24-d57ce69ea31c",
-        "type": "card",
-        "selected": true,
-        "display": {
-          "brand": "visa",
-          "last_digits": "4242"
-        },
-        "billing_address": {
-          "street_address": "123 Main Street",
-          "extended_address": "Suite 400",
-          "address_locality": "Charleston",
-          "address_region": "SC",
-          "postal_code": "29401",
-          "address_country": "US",
-          "first_name": "Jane",
-          "last_name": "Smith"
-        },
-        "credential": {
-          "type": "PAYMENT_GATEWAY",
-          "token": "{\"signature\":\"...\",\"protocolVersion\":\"ECv2\"...}"
-        }
-      }
-    ]
-  },
-  "signals": {
-    "dev.ucp.buyer_ip": "203.0.113.42",
-    "dev.ucp.user_agent": "Mozilla/5.0 ..."
-  }
-}
-```
-
-#### Scenario B: Direct Tokenization with Challenge (SCA)
-
-In this scenario, the platform uses a generic tokenizer to request a session
-token or network tokens. The bank requires Strong Customer
-Authentication (SCA/3DS), forcing the business to pause completion and
-request a challenge.
-
-##### 1. Business Advertisement
-
-```json
-{
-  "ucp": {
-    "payment_handlers": {
-      "com.example.tokenizer": [
-        {
-          "id": "merchant_tokenizer",
-          "version": "{{ ucp_version }}",
-          "spec": "https://example.com/specs/tokenizer",
-          "schema": "https://example.com/schemas/tokenizer.json",
-          "available_instruments": [
-            {
-              "type": "card",
-              "constraints": {
-                "brands": ["visa", "mastercard"]
-              }
-            }
-          ],
-          "config": {
-            "token_url": "https://api.psp.com/tokens",
-            "public_key": "pk_123"
-          }
-        }
-      ]
-    }
-  }
-}
-```
-
-##### 2. Token Execution (Platform Side)
-
-The platform calls `https://api.psp.com/tokens` which identity **SHOULD** have
-previous legal binding connection with them and receives `tok_visa_123`
-(which could represent a vaulted card or network token).
-
-##### 3. Complete Checkout (Request to Business)
-
-```json
-POST /checkout-sessions/{id}/complete
-
-{
-  "payment": {
-    "instruments": [
-      {
-        "handler_id": "merchant_tokenizer",
-        // ... more instrument required field
-        "credential": { "token": "tok_visa_123" }
-      }
-    ]
-  },
-  "signals": {
-    "dev.ucp.buyer_ip": "203.0.113.42",
-    "dev.ucp.user_agent": "Mozilla/5.0 ..."
-  }
-}
-```
-
-##### 4. Challenge Required (Response from Business)
-
-The business attempts the charge, but the PSP returns a "Soft Decline"
-requiring 3DS.
-
-```json
-HTTP/1.1 200 OK
-{
-  "status": "requires_escalation",
-  "messages": [{
-    "type": "error",
-    "code": "requires_3ds",
-    "content": "bank requires verification.",
-    "severity": "requires_buyer_input"
-  }],
-  "continue_url": "https://psp.com/challenge/123"
-}
-```
-
-*The platform **MUST** now open `continue_url` in a WebView/Window for the user
-to complete the bank check, then retry the completion.*
-
-#### Scenario C: Autonomous Agent (AP2)
-
-This scenario demonstrates the **Recommended Flow for Agents**. Instead of a
-session token, the agent generates cryptographic mandates.
-
-##### 1. Business Advertisement
-
-```json
-{
-  "ucp": {
-    "payment_handlers": {
-      "dev.ucp.ap2_mandate_compatible_handlers": [
-        {
-          "id": "ap2_234352",
-          "version": "{{ ucp_version }}",
-          "spec": "https://example.com/specs/ap2-handler",
-          "schema": "https://example.com/schemas/ap2-handler.json",
-          "available_instruments": [
-            {"type": "ap2_mandate"}
-          ]
-        }
-      ]
-    }
-  }
-}
-```
-
-##### 2. Agent Execution
-
-The agent cryptographically signs objects using the user's private key on a
-non-agentic surface.
-
-##### 3. Complete Checkout
-
-```json
-POST /checkout-sessions/{id}/complete
-
-{
-  "payment": {
-    "instruments": [
-      {
-        "handler_id": "ap2_234352",
-        // other required instruments fields
-        "credential": {
-          "type": "card",
-          "token": "eyJhbGciOiJ...", // Token would contain payment_mandate, the signed proof of funds auth
-        }
-      }
-    ]
-  },
-  "signals": {
-    "dev.ucp.buyer_ip": "203.0.113.42",
-    "com.example.risk_score": 0.95
-  },
-  "ap2": {
-    "checkout_mandate": "eyJhbGciOiJ...", // Signed proof of checkout terms
-  }
-}
-```
-
-*This provides the business with non-repudiable proof that the user authorized
-this specific transaction, enabling safe autonomous processing.*
-
-### PCI-DSS Scope Management
-
-#### Platform Scope
-
-Most platform implementations can **avoid PCI-DSS scope** by:
-
-- Using handlers that provide opaque credentials (encrypted data, token
-    references, etc.)
-- Never accessing or storing raw payment data (card numbers, CVV, etc.)
-- Forwarding credentials without the ability to use them directly
-- Using PSP tokenization payment handlers where raw credentials never pass
-    through the platform
-
-#### Business Scope
-
-Businesses can minimize PCI scope by:
-
-- Using payment credential provider-hosted tokenization (provider stores
-    credentials, business receives token reference)
-- Using wallet providers that provide encrypted credentials (Google Pay, Shop
-    Pay)
-- Never logging raw credentials
-- Delegating credential processing to PCI-certified payment credential providers
-
-#### Payment Credential Provider Scope
-
-Payment credential providers (PSPs, wallets) are typically PCI-DSS Level 1
-certified and handle:
-
-- Raw credential collection
-- Credential protection (tokenization, encryption, secure storage)
-- Credential validation and processing
-- PCI-compliant infrastructure
-
-### Security Best Practices
-
-**For Businesses:**
-
-1. Validate handler_id before processing (ensure handler is in advertised set)
-2. Use separate PSP credentials for TEST vs PRODUCTION environments
-3. Implement idempotency for payment processing (prevent double-charges)
-4. Log payment events without logging credentials
-5. Set appropriate credential timeouts
-6. For autonomous commerce scenarios requiring cryptographic proof, consider
-    supporting the `dev.ucp.shopping.ap2_mandate` extension (see
-    [AP2 Mandates Extension](ap2-mandates.md))
-
-**For Platforms:**
-
-1. Always use HTTPS for checkout API calls
-2. Validate handler configurations before executing protocols
-3. Implement timeout handling for credential acquisition
-4. Clear credentials from memory after submission
-5. Handle credential expiration gracefully (re-acquire if needed)
-6. For autonomous agents, consider using the `dev.ucp.shopping.ap2_mandate`
-    extension for cryptographic proof of authorization (see
-    [AP2 Mandates Extension](ap2-mandates.md))
-
-**For Payment Credential Providers:**
-
-1. Secure credentials for the specific business (encryption, tokenization, or
-    other handler-specific methods)
-2. Implement rate limiting on credential acquisition
-3. Validate platform authorization before providing credentials
-4. Set reasonable credential expiration (e.g., 15 minutes for tokens, time-
-    limited encrypted payloads)
-5. Ensure credentials cannot be used by platforms directly (only by the
-    intended business)
-
-### Fraud Prevention Integration
-
-UCP supports fraud prevention through [Signals](#signals) and the
-payment architecture:
-
-- Platforms provide transaction environment [signals](#signals) (IP, user
-    agent) on catalog, cart, and checkout requests
-- Businesses can require additional fields in handler configurations (e.g.,
-    3DS requirements)
-- Payment credential providers can perform risk assessment during credential
-    acquisition
-- Businesses can reject high-risk transactions and request additional
-    verification via signal feedback
-
-### Payment Architecture Extensions
-
-The core payment architecture described above can be extended for specialized
-use cases:
-
-- **AP2 Mandates Extension** (`dev.ucp.shopping.ap2_mandate`): Adds
-    cryptographic proof of user authorization for autonomous commerce scenarios
-    where non-repudiable evidence is required. See
-    [AP2 Mandates Extension](ap2-mandates.md).
-
-- **Custom Handler Types**: Payment credential providers can define custom
-    handlers to support new payment instruments. See
-    [Payment Handler Guide](payment-handler-guide.md) for details.
-
-The extension model ensures the core architecture remains simple while
-supporting advanced security and compliance requirements when needed.
 
 ## Transport Layer
 

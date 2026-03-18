@@ -173,7 +173,6 @@ image: assets/banner.png
     </p>
     <div class="carousel-tabs">
       <button class="tab-btn active" onclick="openTab(event, 'tab-checkout')">Checkout</button>
-      <button class="tab-btn" onclick="openTab(event, 'tab-identity')">Identity Linking</button>
       <button class="tab-btn" onclick="openTab(event, 'tab-order')">Order</button>
     </div>
 
@@ -262,50 +261,7 @@ image: assets/banner.png
           </div>
         </div>
       </div>
-      <div id="tab-identity" class="tab-pane">
-        <div class="pane-text">
-          <div class="icon-placeholder">
-            <img src="assets/updated-icon.svg" alt="Universal Commerce Protocol icon">
-          </div>
-          <div class="pane-eyebrow">SEE IT IN ACTION</div>
-          <h3>Identity Linking</h3>
-          <p>OAuth 2.0 standard enables agents to maintain secure, authorized relationships without sharing credentials.</p>
-          <a href="latest/specification/identity-linking/" class="learn-more-btn">Learn more</a>
-        </div>
-        <div class="pane-visuals">
-          <div class="image-container">
-            <img src="assets/identity.png" alt="Example user interface for identity linking" class="phone-mockup" onerror="this.src='https://placehold.co/260x500/EEE/31343C?text=Identity+UI'">
-          </div>
-          <div class="code-block-placeholder">
 
-  ```json {.yaml .no-copy}
-  Sample of /.well-known/oauth-authorization-server
-
-  {
-    "issuer": "https://example.com",
-    "authorization_endpoint": "https://example.com/oauth2/authorize",
-    "token_endpoint": "https://example.com/oauth2/token",
-    "revocation_endpoint": "https://example.com/oauth2/revoke",
-    "scopes_supported": [
-      "ucp:scopes:checkout_session",
-    ],
-    "response_types_supported": [
-      "code"
-    ],
-    "grant_types_supported": [
-      "authorization_code",
-      "refresh_token"
-    ],
-    "token_endpoint_auth_methods_supported": [
-      "client_secret_basic"
-    ],
-    "service_documentation": "https://example.com/docs/oauth2"
-  }
-  ```
-
-          </div>
-        </div>
-      </div>
       <div id="tab-order" class="tab-pane">
         <div class="pane-text">
             <div class="icon-placeholder">
@@ -411,18 +367,7 @@ image: assets/banner.png
       <a href="latest/specification/checkout-rest/" class="promo-button">See how it works</a>
     </div>
 
-    <div class="two-column-promo-item">
-      <div class="two-column-promo-item-icon-wrapper">
-        <img src="assets/embedded_checkout.svg" alt="Embedded Option feature icon" width="96" class="two-column-promo-item-icon">
-      </div>
-      <h3>Embed business checkout</h3>
-      <p>
-        Embed and render business checkout UI to support complex checkout flows, with advanced capabilities like bidirectional communication, and payment and shipping address delegation.
-      </p>
-      <a href="latest/specification/embedded-checkout/" class="promo-button">Learn more</a>
-    </div>
 
-  </div>
 
   <div class="lifecycle-container">
 
@@ -461,16 +406,7 @@ image: assets/banner.png
         </p>
         <a href="documentation/core-concepts/" class="lifecycle-container-item-link">Learn more about UCP core concepts</a>
       </div>
-      <div class="lifecycle-container-item">
-        <div class="lifecycle-container-item-img-wrapper">
-          <img src="assets/Content=Payment_Providers.svg" alt="Content illustration for Payment Providers" class="lifecycle-container-item-img">
-        </div>
-        <h3>For Payment Providers</h3>
-        <p>
-          Universal payments that are provable—every authorization backed by cryptographic proof of user consent. Open, modular payment handler design enables open interoperability and choice of payment methods.
-        </p>
-        <a href="documentation/ucp-and-ap2/" class="lifecycle-container-item-link">Learn more about UCP and AP2</a>
-      </div>
+
 
     </div>
   </div>
@@ -741,8 +677,8 @@ image: assets/banner.png
         <div class="get-started-container-step-icon-wrapper">
           <img src="assets/Icon=Experiment.svg" alt="Experiment" class="get-started-container-step-icon">
         </div>
-        <h3><a href="latest/specification/playground/" target="_blank">Experiment</a></h3>
-        <p>Experiment with the protocol and its different agent roles</p>
+        <h3><a href="latest/specification/overview/" target="_blank">Learn</a></h3>
+        <p>Read the technical specification and documentation</p>
       </div>
       <div class="get-started-container-step">
         <div class="get-started-container-step-icon-wrapper">
